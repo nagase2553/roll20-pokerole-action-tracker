@@ -157,7 +157,8 @@
 .r20at-confirm-no { background: #ddd; color: #111; }
 
 /* Launcher (toolbar clone + floating fallback) */
-.r20at-logo { display: block; width: 22px; height: 22px; object-fit: contain; border-radius: 4px; pointer-events: none; }
+/* Same size basis as Roll20's own icons (their glyphs are font-size 1.3em) */
+.r20at-logo { display: block; width: 1.3em; height: 1.3em; object-fit: contain; pointer-events: none; }
 .r20at-float {
   position: fixed;
   left: 10px;
@@ -176,3 +177,5 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 .r20at-float.r20at-active { border-color: #2e9e4f; }
+.r20at-float { color: #222; }
+.r20at-float .r20at-logo { width: 24px; height: 24px; }

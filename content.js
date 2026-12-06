@@ -13,8 +13,21 @@
 (() => {
   'use strict';
 
+  // Excluding pop-out windows (character sheets) to avoid floating button appearing there
+  const isPopoutUrl = (pathname, search) => {
+    try {
+      return /^\/editor\/character/i.test(pathname) || new URLSearchParams(search).get('popout') === 'true';
+    } catch (e) {
+      return false;
+    }
+  };
+
   const IS_TEST = typeof module !== 'undefined' && !!module.exports;
   if (!IS_TEST) {
+    if (isPopoutUrl(window.location.pathname, window.location.search)) {
+      console.log('[R20AT] pop-out window detected, tracker not started here (' + window.location.pathname + ')');
+      return;
+    }
     if (window.__r20atLoaded) return;
     window.__r20atLoaded = true;
   }
@@ -27,7 +40,9 @@
     chatDelayMs: 100,       // small wait so a new chat message is fully rendered before parsing
     floatAfterMs: 8000,     // show the floating launcher if the toolbar isn't found after this long
     storeKey: 'r20at_state_v1',
-    logo: 'logo.jpg',
+    logo: 'logo.png',       // launcher icon in Roll20's toolbar (transparent PNG works)
+    logoTint: true,         // true: paint the logo in the toolbar's own icon colour (uses only its transparency)
+                            // false: show the PNG exactly as drawn, with its own colours
     sel: {
       chat: '#textchat',
       message: '.message[data-messageid]',
@@ -666,12 +681,34 @@
   function logoUrl() {
     try { return chrome.runtime.getURL(CFG.logo); } catch (e) { return ''; }
   }
-  function logoImg() {
-    const i = document.createElement('img');
-    i.className = 'r20at-logo';
-    i.src = logoUrl();
-    i.alt = 'Action Tracker';
-    return i;
+  // The launcher icon. With logoTint the PNG is drawn through an SVG filter that repaints it in the
+  // toolbar's own text colour (`currentColor`), exactly like Roll20's built-in icons, so it also
+  // follows hover and selected colours. Only the PNG's transparency matters then; its own colours
+  // are ignored. (An SVG filter is used rather than a CSS mask because browsers refuse mask images
+  // that come from another origin, which is what an extension file looks like to the Roll20 page.)
+  function logoEl() {
+    const url = logoUrl();
+    if (CFG.logoTint) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const mk = (tag, attrs) => {
+        const e = document.createElementNS(NS, tag);
+        Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
+        return e;
+      };
+      const svg = mk('svg', { class: 'r20at-logo', viewBox: '0 0 88 88', role: 'img', 'aria-label': 'Action Tracker' });
+      const filter = mk('filter', { id: 'r20at-tint' });
+      filter.append(
+        mk('feFlood', { 'flood-color': 'currentColor' }),
+        mk('feComposite', { in2: 'SourceAlpha', operator: 'in' })
+      );
+      svg.append(filter, mk('image', { href: url, width: '88', height: '88', filter: 'url(#r20at-tint)' }));
+      return svg;
+    }
+    const img = document.createElement('img');
+    img.className = 'r20at-logo';
+    img.src = url;
+    img.alt = 'Action Tracker';
+    return img;
   }
 
   function onLauncherClick(e) {
@@ -692,7 +729,7 @@
     if (slot) {
       slot.classList.remove('icon-selected');
       slot.style.backgroundColor = '';
-      slot.replaceChildren(logoImg());
+      slot.replaceChildren(logoEl());
     }
     const b = clone.querySelector('button');
     if (b) {
@@ -707,7 +744,7 @@
     b.id = 'r20at-float';
     b.type = 'button';
     b.title = 'Action Tracker';
-    b.append(logoImg());
+    b.append(logoEl());
     b.addEventListener('click', onLauncherClick);
     document.body.append(b);
   }
